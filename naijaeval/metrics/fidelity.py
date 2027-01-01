@@ -221,13 +221,15 @@ class BLEUMetric(BaseMetric):
                 f"({len(references)}) must have the same length."
             )
 
-        corpus_score = sacrebleu.corpus_bleu(
-            predictions,
-            [references],
-            tokenize=self.tokenize,
+        corpus_bleu = sacrebleu.metrics.BLEU(tokenize=self.tokenize)
+        corpus_score = corpus_bleu.corpus_score(predictions, [references])
+        # Sentence BLEU uses effective order for short sentences, just like
+        # sacrebleu.sentence_bleu; corpus BLEU retains its default of order 4.
+        sentence_bleu = sacrebleu.metrics.BLEU(
+            tokenize=self.tokenize, effective_order=True
         )
         sentence_scores = [
-            sacrebleu.sentence_bleu(pred, [ref]).score
+            sentence_bleu.sentence_score(pred, [ref]).score
             for pred, ref in zip(predictions, references)
         ]
 
@@ -298,15 +300,14 @@ class chrFMetric(BaseMetric):
                 f"({len(references)}) must have the same length."
             )
 
-        corpus_score = sacrebleu.corpus_chrf(
-            predictions,
-            [references],
+        chrf = sacrebleu.metrics.CHRF(
             char_order=self.char_order,
             word_order=self.word_order,
             beta=self.beta,
         )
+        corpus_score = chrf.corpus_score(predictions, [references])
         sentence_scores = [
-            sacrebleu.sentence_chrf(pred, [ref]).score
+            chrf.sentence_score(pred, [ref]).score
             for pred, ref in zip(predictions, references)
         ]
 
