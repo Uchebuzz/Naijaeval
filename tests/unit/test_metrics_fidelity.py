@@ -133,6 +133,24 @@ class TestBLEUMetric:
         assert "sentence_scores" in result.details
         assert len(result.details["sentence_scores"]) == 1
 
+    @pytest.mark.parametrize("tokenize", ["13a", "none", "intl", "char"])
+    def test_sentence_scores_use_configured_tokenizer(self, tokenize):
+        import sacrebleu
+
+        predictions = ["ọjà, mi! a b", "ọjà—mi wa loni", "ìwé"]
+        references = ["ọjà mi ! a b", "ọjà — mi wa loni", "ìwé"]
+        metric = BLEUMetric(tokenize=tokenize)
+        result = metric.compute(predictions, references)
+        expected = [
+            round(sacrebleu.sentence_bleu(pred, [ref], tokenize=tokenize).score, 2)
+            for pred, ref in zip(predictions, references)
+        ]
+        assert result.details["sentence_scores"] == expected
+        assert result.score == round(
+            sacrebleu.corpus_bleu(predictions, [references], tokenize=tokenize).score,
+            2,
+        )
+
     def test_bp_present(self):
         result = self.metric.compute(["hello world test"], ["hello world test longer"])
         assert "bp" in result.details
@@ -169,3 +187,25 @@ class TestchrFMetric:
     def test_sentence_scores_present(self):
         result = self.metric.compute(["hello"], ["hello"])
         assert "sentence_scores" in result.details
+
+    @pytest.mark.parametrize(
+        "char_order, word_order, beta",
+        [(6, 0, 2), (2, 0, 2), (6, 2, 2), (6, 0, 1), (3, 2, 0.5)],
+    )
+    def test_sentence_scores_use_configured_chrf_orders_and_beta(
+        self, char_order, word_order, beta
+    ):
+        import sacrebleu
+
+        predictions = ["Mo n lo si oja", "ìwé tuntun", "habari"]
+        references = ["Mo fẹ lo si oja", "ìwé", "habari za asubuhi"]
+        options = dict(char_order=char_order, word_order=word_order, beta=beta)
+        result = chrFMetric(**options).compute(predictions, references)
+        expected = [
+            round(sacrebleu.sentence_chrf(pred, [ref], **options).score, 2)
+            for pred, ref in zip(predictions, references)
+        ]
+        assert result.details["sentence_scores"] == expected
+        assert result.score == round(
+            sacrebleu.corpus_chrf(predictions, [references], **options).score, 2
+        )
